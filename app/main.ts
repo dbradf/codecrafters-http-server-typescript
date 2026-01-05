@@ -1,21 +1,25 @@
 import * as net from "net";
+import * as fs from "fs/promises";
 import { parseRequest, type HttpRequest } from "./http_request";
 import { buildHttpResponse, formatResponse, type HttpResponse } from "./http_response";
+import path from "path";
 
 // You can use print statements as follows for debugging, they'll be visible when running tests.
 console.log("Logs from your program will appear here!");
+const args = parseArgs(process.argv);
+console.log(args);
 
 const server = net.createServer((socket) => {
   socket.setEncoding("utf-8");
   socket.on("close", () => {
     socket.end();
   });
-  socket.on("data", (data) => {
+  socket.on("data", async (data) => {
     console.log(data.toString());
     const request = parseRequest(data.toString());
     console.log(request);
 
-    const response = handleRequest(request);
+    const response = await handleRequest(request, args.directory);
     socket.write(formatResponse(response));
 
     socket.end();
@@ -24,7 +28,7 @@ const server = net.createServer((socket) => {
 
 server.listen(4221, "localhost");
 
-function handleRequest(request: HttpRequest): HttpResponse {
+async function handleRequest(request: HttpRequest, directory: string | null): Promise<HttpResponse> {
     if (request.path === "/") {
         return buildHttpResponse(200, "OK").build();
     } else if (request.path.startsWith("/echo/")) {
@@ -33,7 +37,50 @@ function handleRequest(request: HttpRequest): HttpResponse {
     } else if (request.path.startsWith("/user-agent")) {
         const userAgent = request.headers["User-Agent"];
         return buildHttpResponse(200, "OK").setBody(userAgent, "text/plain").build();
+    } else if (request.path.startsWith("/files/")) {
+        const filePath = request.path.slice("/files/".length);
+        if (!directory) {
+            return buildHttpResponse(404, "Not Found").build();
+        }
+
+        const fullPath = path.join(directory, filePath);
+        if (!await fs.exists(fullPath)) {
+            return buildHttpResponse(404, "Not Found").build();
+        }
+        const fileContent = await fs.readFile(fullPath, "utf8");
+        return buildHttpResponse(200, "OK").setBody(fileContent, "application/octet-stream").build();
     }  else {
         return buildHttpResponse(404, "Not Found").build();
     }
+}
+
+
+type Args = {
+    directory: string | null;
+}
+
+type ArgState = "init" | "directory";
+function parseArgs(args: string[]) {
+    let parsedArgs: Args = {
+        directory: null,
+    };
+
+    let state: ArgState = "init";
+    // skip bun and script name.
+    args.slice(2).forEach((arg) => {
+        switch (state) {
+            case "init":
+                if (arg === "--directory") {
+                    state = "directory";
+                }
+                break;
+
+            case "directory":
+                parsedArgs.directory = arg;
+                state = "init";
+                break;
+        }
+    })
+
+    return parsedArgs;
 }

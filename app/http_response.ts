@@ -8,7 +8,7 @@ export type HttpResponse = {
 
 
 export function formatResponse(response: HttpResponse): string {
-    return `HTTP/1.1 ${response.statusCode} ${response.status}\r\n${formatHeaders(response.headers)}\r\n${response.body}}`;
+    return `HTTP/1.1 ${response.statusCode} ${response.status}\r\n${formatHeaders(response.headers)}\r\n${response.body}`;
 }
 
 function formatHeaders(headers: Record<string, string>): string {
