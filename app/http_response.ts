@@ -7,8 +7,29 @@ export type HttpResponse = {
 }
 
 
-export function formatResponse(response: HttpResponse): string {
-    return `HTTP/1.1 ${response.statusCode} ${response.status}\r\n${formatHeaders(response.headers)}\r\n${response.body}`;
+export function formatResponse(response: HttpResponse): Uint8Array {
+    const body = formatBody(response);
+    const headers = { ...response.headers };
+    if (body.length > 0) {
+        headers["Content-Length"] = body.length.toString();
+    }
+    const encoder = new TextEncoder();
+    const prolog =  encoder.encode(`HTTP/1.1 ${response.statusCode} ${response.status}\r\n${formatHeaders(headers)}\r\n`);
+    const message = new Uint8Array(prolog.length + body.length);
+    message.set(prolog, 0);
+    message.set(body, prolog.length);
+    return message;
+}
+
+function formatBody(response: HttpResponse): Uint8Array {
+    if (response.headers["Content-Encoding"] === "gzip") {
+        const compressed = Bun.gzipSync(response.body);
+        console.log(compressed);
+        return compressed;
+    }
+
+    const encoder = new TextEncoder();
+    return encoder.encode(response.body);
 }
 
 function formatHeaders(headers: Record<string, string>): string {
@@ -42,12 +63,25 @@ class HttpResponseBuilder {
         return this;
     }
 
+    private formatBody(body: string): string {
+        if (this.headers["Content-Encoding"] === "gzip") {
+            return Bun.gzipSync(body).toString();
+        }
+        return body;
+    }
+
     build(): HttpResponse {
+        const headers = { ...this.headers };
+        const formattedBody = this.formatBody(this.body);
+        if (formattedBody.length > 0) {
+            headers["Content-Length"] = formattedBody.length.toString();
+        }
+
         return {
             statusCode: this.statusCode,
             status: this.status,
             headers: this.headers,
-            body: this.body,
+            body: formattedBody,
         };
     }
 }
