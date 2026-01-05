@@ -25,8 +25,6 @@ const server = net.createServer((socket) => {
         response.headers["Content-Encoding"] = "gzip";
     }
     socket.write(formatResponse(response));
-
-    socket.end();
   });
 });
 
