@@ -18,13 +18,20 @@ const server = net.createServer((socket) => {
     console.log(data.toString());
     const request = parseRequest(data.toString());
     console.log(request);
+    const shouldClose = request.headers["Connection"] === "close";
 
     const response = request.method === "GET" ? await handleGetRequest(request, args.directory) : await handlePostRequest(request, args.directory);
+    if (shouldClose) {
+        response.headers["Connection"] = "close";
+    }
     const requestEncodings = request.headers["Accept-Encoding"]?.split(",").map((e) => e.trim()) ?? [];
     if (requestEncodings.includes("gzip")) {
         response.headers["Content-Encoding"] = "gzip";
     }
     socket.write(formatResponse(response));
+    if (shouldClose) {
+        socket.end();
+    }
   });
 });
 
