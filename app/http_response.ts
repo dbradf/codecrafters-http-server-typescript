@@ -15,7 +15,11 @@ function formatHeaders(headers: Record<string, string>): string {
     return Object.entries(headers).map(([key, value]) => `${key}: ${value}\r\n`).join("");
 }
 
-export class HttpResponseBuilder {
+export function buildHttpResponse(statusCode: number, status: string): HttpResponseBuilder {
+    return new HttpResponseBuilder(statusCode, status);
+}
+
+class HttpResponseBuilder {
     private statusCode: number;
     private status: string;
     private headers: Record<string, string> = {};
