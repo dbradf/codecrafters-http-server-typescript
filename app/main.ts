@@ -14,6 +14,9 @@ const server = net.createServer((socket) => {
     console.log(request);
     if (request.path === "/") {
         socket.write(`HTTP/1.1 200 OK\r\n\r\n`);
+    } else if (request.path.startsWith("/echo/")) {
+        const value = request.path.slice("/echo/".length);
+        socket.write(`HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${value.length}\r\n\r\n${value}`);
     }  else {
         socket.write(`HTTP/1.1 404 Not Found\r\n\r\n`);
     }
@@ -33,10 +36,10 @@ type HttpRequest = {
 type HttpParserState = "request-line" | "headers" | "body";
     
 
-function parseRequest(request: string) {
+function parseRequest(request: string): HttpRequest {
     let state: HttpParserState = "request-line";
-    let method = "GET";
-    let path = null;
+    let method = "GET" as const;
+    let path: string | null = null;
     let headers: Record<string, string> = {};
     let body = "";
 
@@ -65,6 +68,10 @@ function parseRequest(request: string) {
                 break;
         }
     });
+
+    if (!path) {
+        throw new Error("Path is required");
+    }
 
     return { method, path, headers, body };
 }
