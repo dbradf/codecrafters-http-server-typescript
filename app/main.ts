@@ -19,7 +19,7 @@ const server = net.createServer((socket) => {
     const request = parseRequest(data.toString());
     console.log(request);
 
-    const response = await handleRequest(request, args.directory);
+    const response = request.method === "GET" ? await handleGetRequest(request, args.directory) : await handlePostRequest(request, args.directory);
     socket.write(formatResponse(response));
 
     socket.end();
@@ -28,7 +28,7 @@ const server = net.createServer((socket) => {
 
 server.listen(4221, "localhost");
 
-async function handleRequest(request: HttpRequest, directory: string | null): Promise<HttpResponse> {
+async function handleGetRequest(request: HttpRequest, directory: string | null): Promise<HttpResponse> {
     if (request.path === "/") {
         return buildHttpResponse(200, "OK").build();
     } else if (request.path.startsWith("/echo/")) {
@@ -49,6 +49,21 @@ async function handleRequest(request: HttpRequest, directory: string | null): Pr
         }
         const fileContent = await fs.readFile(fullPath, "utf8");
         return buildHttpResponse(200, "OK").setBody(fileContent, "application/octet-stream").build();
+    }  else {
+        return buildHttpResponse(404, "Not Found").build();
+    }
+}
+
+async function handlePostRequest(request: HttpRequest, directory: string | null): Promise<HttpResponse> {
+    if (request.path.startsWith("/files/")) {
+        const filePath = request.path.slice("/files/".length);
+        if (!directory) {
+            return buildHttpResponse(404, "Not Found").build();
+        }
+
+        const fullPath = path.join(directory, filePath);
+        await fs.writeFile(fullPath, request.body);
+        return buildHttpResponse(201, "Created").build();
     }  else {
         return buildHttpResponse(404, "Not Found").build();
     }

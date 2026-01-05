@@ -11,7 +11,7 @@ type HttpParserState = "request-line" | "headers" | "body";
 
 export function parseRequest(request: string): HttpRequest {
     let state: HttpParserState = "request-line";
-    let method = "GET" as const;
+    let method: "GET" | "POST" = "GET";
     let path: string | null = null;
     let headers: Record<string, string> = {};
     let body = "";
@@ -20,7 +20,9 @@ export function parseRequest(request: string): HttpRequest {
         switch (state) {
             case "request-line":
                 const [methodStr, pathStr, _] = line.split(" ");
-                if (methodStr !== "GET") {
+                if (methodStr === "POST") {
+                    method = "POST" as const;
+                } else if (methodStr !== "GET") {
                     throw new Error("Only GET requests are supported");
                 }
                 path = pathStr;
