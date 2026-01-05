@@ -20,7 +20,7 @@ const server = net.createServer((socket) => {
     console.log(request);
 
     const response = request.method === "GET" ? await handleGetRequest(request, args.directory) : await handlePostRequest(request, args.directory);
-    const requestEncodings = request.headers["Accept-Encoding"]?.split(",") ?? [];
+    const requestEncodings = request.headers["Accept-Encoding"]?.split(",").map((e) => e.trim()) ?? [];
     if (requestEncodings.includes("gzip")) {
         response.headers["Content-Encoding"] = "gzip";
     }
